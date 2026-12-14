@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebFlasher IDE — ESP32 & Arduino Cloud Compiler + USB Flasher</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- CodeMirror 5 untuk C++ / Arduino Syntax Highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+    }
+    .CodeMirror {
+      height: 100% !important;
+      font-family: 'JetBrains Mono', monospace !important;
+      font-size: 13.5px;
+      line-height: 1.6;
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+    }
+    .CodeMirror-gutters {
+      background-color: #090d16 !important;
+      border-right: 1px solid #1e293b !important;
+    }
+    .CodeMirror-linenumber {
+      color: #475569 !important;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Navigation & Hardware Control Toolbar -->
+  <header class="bg-slate-950/90 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Brand Logo & Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <i class="fa-solid fa-microchip text-white text-base"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">WebFlasher <span class="text-cyan-400">IDE</span></h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              Serverless • GitHub Pages
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Cloud C++ Compiler + esptool-js & STK500 USB Flasher</p>
+        </div>
+      </div>
+
+      <!-- Board & Baud Rate Selectors -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-1 sm:flex-initial justify-end">
+        
+        <!-- Target Board Selector -->
+        <div class="flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm focus-within:border-cyan-500 transition">
+          <i class="fa-solid fa-developer-board text-cyan-400 mr-2"></i>
+          <select id="boardSelect" class="bg-transparent text-slate-200 font-medium focus:outline-none cursor-pointer pr-1">
+            <optgroup label="Espressif ESP32 (esptool-js)" class="bg-slate-900 text-slate-200">
+              <option value="esp32" data-arch="esp32" data-ext=".bin" selected>ESP32 Dev Module</option>
+              <option value="esp32-s3" data-arch="esp32" data-ext=".bin">ESP32-S3 DevKitC</option>
+              <option value="esp32-c3" data-arch="esp32" data-ext=".bin">ESP32-C3 DevKitM</option>
+            </optgroup>
+            <optgroup label="Arduino AVR (STK500v1)" class="bg-slate-900 text-slate-200">
+              <option value="uno" data-arch="avr" data-ext=".hex">Arduino Uno (ATmega328P)</option>
+              <option value="nano" data-arch="avr" data-ext=".hex">Arduino Nano (ATmega328P)</option>
+              <option value="mega" data-arch="avr" data-ext=".hex">Arduino Mega 2560</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- Baud Rate Selector -->
+        <div class="flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm focus-within:border-cyan-500 transition">
+          <i class="fa-solid fa-gauge-high text-amber-400 mr-2"></i>
+          <select id="baudSelect" title="Baud Rate Serial Monitor & Flashing" class="bg-transparent text-slate-200 font-mono text-xs sm:text-sm focus:outline-none cursor-pointer">
+            <option value="9600" class="bg-slate-900">9600 baud</option>
+            <option value="57600" class="bg-slate-900">57600 baud</option>
+            <option value="115200" selected class="bg-slate-900">115200 baud</option>
+            <option value="460800" class="bg-slate-900">460800 baud</option>
+            <option value="921600" class="bg-slate-900">921600 baud</option>
+          </select>
+        </div>
+
+        <!-- Serial Monitor Connect Button -->
+        <button id="btnConnectSerial" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-[0.98]">
+          <span id="serialStatusDot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+          <span id="serialBtnLabel">Serial Monitor</span>
+        </button>
+
+        <!-- Help / Deploy Modal Button -->
+        <button id="btnOpenSettings" title="Pengaturan Alamat Flash & Panduan GitHub Pages" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition">
+          <i class="fa-solid fa-sliders"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Secondary Action Bar -->
+  <div class="bg-slate-900/70 border-b border-slate-800/80 px-3 sm:px-5 py-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      
+      <!-- Primary Build & Flash Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Compile Only -->
+        <button id="btnCompile" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition active:scale-[0.98]">
+          <i class="fa-solid fa-check-double"></i>
+          <span>Verify / Compile</span>
+        </button>
+
+        <!-- Compile & Flash to Hardware -->
+        <button id="btnUpload" class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-md shadow-cyan-500/25 transition active:scale-[0.98]">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Compile & Upload</span>
+        </button>
+
+        <!-- Load Local .bin / .hex -->
+        <label for="firmwareFileInput" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer transition">
+          <i class="fa-solid fa-file-import text-cyan-400"></i>
+          <span class="hidden sm:inline">Upload .bin / .hex</span>
+          <span class="sm:hidden">.bin/.hex</span>
+          <input id="firmwareFileInput" type="file" accept=".bin,.hex" class="hidden" />
+        </label>
+
+        <!-- Download Compiled Binary -->
+        <button id="btnDownloadBin" disabled class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/60 text-slate-500 border border-slate-800 cursor-not-allowed transition" title="Compile kode terlebih dahulu untuk mengunduh firmware">
+          <i class="fa-solid fa-download"></i>
+          <span class="hidden md:inline">Export Binary</span>
+        </button>
+      </div>
+
+      <!-- Sketch Templates -->
+      <div class="flex items-center gap-2">
+        <select id="templateSelect" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-cyan-500">
+          <option value="esp32_blink">Contoh: ESP32 Blink & Serial</option>
+          <option value="esp32_wifi">Contoh: ESP32 Wi-Fi Scanner</option>
+          <option value="arduino_blink">Contoh: Arduino Uno/Nano Blink</option>
+          <option value="arduino_serial">Contoh: Arduino Analog Sensor</option>
+        </select>
+
+        <button id="btnDownloadIno" title="Download file sumber .ino" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          <i class="fa-solid fa-code mr-1 text-slate-400"></i>.ino
+        </button>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div id="progressContainer" class="hidden max-w-[1600px] mx-auto mt-2">
+      <div class="flex items-center justify-between text-xs mb-1">
+        <span id="progressLabel" class="text-cyan-300 font-medium">Memproses...</span>
+        <span id="progressPercent" class="font-mono text-slate-400">0%</span>
+      </div>
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-200" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Web Serial Browser Support Warning -->
+  <div id="webSerialWarning" class="hidden bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 flex items-center justify-center gap-2">
+    <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+    <span>Browser Anda tidak mendukung <strong>Web Serial API</strong>. Gunakan Google Chrome atau Microsoft Edge versi desktop untuk mem-flash langsung via USB.</span>
+  </div>
+
+  <!-- Main Workspace Split Layout -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- Left Column: Code Editor -->
+    <section class="lg:col-span-7 flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl min-h-[420px] lg:min-h-[640px]">
+      <div class="bg-slate-950/80 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-xs font-mono text-cyan-300 flex items-center gap-2">
+            <i class="fa-solid fa-file-code text-cyan-400"></i>
+            <span>sketch.ino</span>
+          </span>
+          <span id="compiledBadge" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
+            <i class="fa-solid fa-circle-check mr-1"></i>Firmware Siap Flash
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span id="cursorPos" class="font-mono hidden sm:inline">Ln 1, Col 1</span>
+          <button id="btnCopyCode" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            <i class="fa-regular fa-copy mr-1"></i>Copy
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 relative overflow-hidden">
+        <textarea id="codeEditor"></textarea>
+      </div>
+
+      <div class="bg-slate-950 border-t border-slate-800 px-4 py-1.5 flex flex-wrap items-center justify-between text-[11px] text-slate-400 gap-2">
+        <div class="flex items-center gap-3">
+          <span>Target: <code id="activeTargetLabel" class="text-cyan-400 font-mono">esp32</code></span>
+          <span>Flasher: <code id="activeProtocolLabel" class="text-amber-300 font-mono">esptool-js (0x10000)</code></span>
+        </div>
+        <div>
+          <span>Cloud Compiler: <code class="text-emerald-400 font-mono">hexi.wokwi.com</code></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Output Log & Serial Monitor -->
+    <section class="lg:col-span-5 flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl min-h-[420px] lg:min-h-[640px]">
+      
+      <div class="bg-slate-950/80 border-b border-slate-800 px-3 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button id="tabBuildOutput" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white shadow transition">
+            <i class="fa-solid fa-terminal mr-1.5 text-indigo-400"></i>Build & Flash Log
+          </button>
+          <button id="tabSerialMonitor" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-wave-square text-emerald-400"></i>Serial Monitor
+            <span id="serialLiveBadge" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          </button>
+        </div>
+
+        <button id="btnClearConsole" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Bersihkan log">
+          <i class="fa-solid fa-trash-can mr-1"></i>Clear
+        </button>
+      </div>
+
+      <!-- Panel 1: Build & Flash Output -->
+      <div id="panelBuildOutput" class="flex-1 flex flex-col overflow-hidden">
+        <div id="buildLogContainer" class="flex-1 p-3.5 font-mono text-xs overflow-y-auto space-y-1.5 bg-slate-950/50 leading-relaxed">
+          <div class="text-slate-400">[System] WebFlasher IDE siap digunakan (tanpa perlu server backend pribadi).</div>
+          <div class="text-slate-400">[Info] Tulis kode C++ Anda, pilih board di atas, lalu klik <span class="text-cyan-400 font-semibold">Compile & Upload</span>.</div>
+          <div class="text-amber-300/90">[Tip ESP32] Jika ESP32 gagal masuk Download Mode otomatis saat flashing dimulai, tekan & tahan tombol <strong>BOOT</strong> pada board selama 2 detik.</div>
+        </div>
+
+        <div class="bg-slate-950 border-t border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-400">Status Hardware:</span>
+          <span id="chipInfoBadge" class="font-mono text-slate-300">Belum terhubung</span>
+        </div>
+      </div>
+
+      <!-- Panel 2: Serial Monitor -->
+      <div id="panelSerialMonitor" class="hidden flex-1 flex flex-col overflow-hidden">
+        <div class="bg-slate-900/90 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input id="chkAutoScroll" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0" />
+              <span>Autoscroll</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input id="chkTimestamp" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0" />
+              <span>Timestamp</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">Ending:</span>
+            <select id="lineEndingSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none">
+              <option value="\n" selected>Newline (\n)</option>
+              <option value="\r\n">Both NL & CR (\r\n)</option>
+              <option value="\r">CR (\r)</option>
+              <option value="">None</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="serialOutputContainer" class="flex-1 p-3.5 font-mono text-xs overflow-y-auto bg-slate-950/70 text-emerald-300 whitespace-pre-wrap break-all leading-relaxed">
+          <span class="text-slate-500 italic">Serial Monitor belum aktif. Klik tombol "Serial Monitor" di kanan atas untuk membuka koneksi USB...</span>
+        </div>
+
+        <form id="serialSendForm" class="bg-slate-950 border-t border-slate-800 p-2.5 flex items-center gap-2">
+          <input id="serialInput" type="text" placeholder="Kirim teks ke mikrokontroler..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">
+            Kirim <i class="fa-solid fa-paper-plane ml-1"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings & GitHub Pages Guide Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between sticky top-0 bg-slate-900 z-10">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-sliders text-cyan-400"></i>
+          <h2 class="font-bold text-base text-white">Pengaturan Flash & Panduan GitHub Pages</h2>
+        </div>
+        <button id="btnCloseSettings" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 text-xs sm:text-sm text-slate-300">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-white mb-1">Alamat Offset Flash ESP32</label>
+            <input id="espOffsetInput" type="text" value="0x10000" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs text-amber-300 focus:outline-none focus:border-cyan-500" />
+            <p class="text-[11px] text-slate-400 mt-1">Default: <code>0x10000</code> (App binary) atau <code>0x0</code> (Merged binary)</p>
+          </div>
+          <div>
+            <label class="block font-semibold text-white mb-1">Endpoint Cloud Compiler</label>
+            <input id="compilerApiInput" type="url" value="https://hexi.wokwi.com/build" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-xs text-cyan-300 focus:outline-none focus:border-cyan-500" />
+            <p class="text-[11px] text-slate-400 mt-1">Compiler publik bawaan (gratis tanpa server pribadi).</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+          <h3 class="font-semibold text-cyan-400 flex items-center gap-2">
+            <i class="fa-brands fa-github"></i> Cara Deploy ke GitHub Pages
+          </h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-300">
+            <li>Buat repositori baru di GitHub (misalnya <code>esp32-web-ide</code>).</li>
+            <li>Simpan kode halaman ini sebagai <code>index.html</code> dan unggah ke root repositori.</li>
+            <li>Buka menu <strong>Settings &rarr; Pages &rarr; Build and deployment</strong>.</li>
+            <li>Pilih <strong>Source: Deploy from a branch</strong>, arahkan ke branch <code>main</code> folder <code>/(root)</code>, lalu klik <strong>Save</strong>.</li>
+            <li>Buka URL GitHub Pages Anda menggunakan Google Chrome / Microsoft Edge desktop.</li>
+          </ol>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnSaveSettings" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">
+            Simpan Pengaturan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Application Script (ESM untuk esptool-js asli + Cloud Compiler + STK500) -->
+  <script type="module">
+    import { ESPLoader, Transport } from 'https://unpkg.com/esptool-js@0.4.3/bundle.js';
+
+    // =========================================================================
+    // 1. TEMPLATE SKETCH BAWAAN
+    // =========================================================================
+    const SKETCH_TEMPLATES = {
+      esp32_blink: `// ESP32 Blink & Serial Telemetry
+#include <Arduino.h>
+
+#ifndef LED_BUILTIN
+#define LED_BUILTIN 2
+#endif
+
+unsigned long counter = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_BUILTIN, OUTPUT);
+  delay(500);
+  Serial.println("\\n[ESP32] Firmware baru berhasil dijalankan!");
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  Serial.printf("[ESP32] Detak #%lu | Free Heap: %u bytes\\n", ++counter, ESP.getFreeHeap());
+  delay(1000);
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(1000);
+}`,
+      esp32_wifi: `// ESP32 Wi-Fi Scanner
+#include <WiFi.h>
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+  delay(200);
+  Serial.println("[ESP32] Memulai pemindaian Wi-Fi...");
+}
+
+void loop() {
+  int n = WiFi.scanNetworks();
+  if (n == 0) {
+    Serial.println("Tidak ada jaringan Wi-Fi ditemukan.");
+  } else {
+    Serial.printf("Ditemukan %d jaringan:\\n", n);
+    for (int i = 0; i < n; ++i) {
+      Serial.printf("  %d: %s (%d dBm)\\n", i + 1, WiFi.SSID(i).c_str(), WiFi.RSSI(i));
+    }
+  }
+  Serial.println("-----------------------");
+  delay(5000);
+}`,
+      arduino_blink: `// Arduino Uno / Nano / Mega Blink
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.println("[Arduino] Firmware baru aktif!");
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  Serial.println("LED -> ON");
+  delay(1000);
+  digitalWrite(LED_BUILTIN, LOW);
+  Serial.println("LED -> OFF");
+  delay(1000);
+}`,
+      arduino_serial: `// Arduino Analog Sensor Reader (A0)
+void setup() {
+  Serial.begin(115200);
+  Serial.println("Membaca sensor analog pin A0...");
+}
+
+void loop() {
+  int val = analogRead(A0);
+  float volt = val * (5.0 / 1023.0);
+  Serial.print("ADC: ");
+  Serial.print(val);
+  Serial.print(" | Tegangan: ");
+  Serial.print(volt, 2);
+  Serial.println(" V");
+  delay(500);
+}`
+    };
+
+    // =========================================================================
+    // 2. STATE APLIKASI & REFERENSI DOM
+    // =========================================================================
+    const state = {
+      serialPort: null,
+      serialReader: null,
+      isSerialOpen: false,
+      isReading: false,
+      isBusy: false,
+      compiledBinary: null,     // Uint8Array (untuk .bin ESP32) atau string Intel HEX (untuk AVR)
+      compiledHexText: null,    // String Intel HEX asli dari compiler (jika AVR)
+      compiledFileName: 'firmware.bin',
+      compilerApiUrl: localStorage.getItem('wf_compiler_api') || 'https://hexi.wokwi.com/build',
+      espFlashOffset: parseInt(localStorage.getItem('wf_esp_offset') || '0x10000', 16),
+    };
+
+    const dom = {
+      boardSelect: document.getElementById('boardSelect'),
+      baudSelect: document.getElementById('baudSelect'),
+      btnConnectSerial: document.getElementById('btnConnectSerial'),
+      serialStatusDot: document.getElementById('serialStatusDot'),
+      serialBtnLabel: document.getElementById('serialBtnLabel'),
+      btnCompile: document.getElementById('btnCompile'),
+      btnUpload: document.getElementById('btnUpload'),
+      firmwareFileInput: document.getElementById('firmwareFileInput'),
+      btnDownloadBin: document.getElementById('btnDownloadBin'),
+      templateSelect: document.getElementById('templateSelect'),
+      btnDownloadIno: document.getElementById('btnDownloadIno'),
+      progressContainer: document.getElementById('progressContainer'),
+      progressLabel: document.getElementById('progressLabel'),
+      progressPercent: document.getElementById('progressPercent'),
+      progressBar: document.getElementById('progressBar'),
+      compiledBadge: document.getElementById('compiledBadge'),
+      activeTargetLabel: document.getElementById('activeTargetLabel'),
+      activeProtocolLabel: document.getElementById('activeProtocolLabel'),
+      chipInfoBadge: document.getElementById('chipInfoBadge'),
+      buildLogContainer: document.getElementById('buildLogContainer'),
+      serialOutputContainer: document.getElementById('serialOutputContainer'),
+      tabBuildOutput: document.getElementById('tabBuildOutput'),
+      tabSerialMonitor: document.getElementById('tabSerialMonitor'),
+      panelBuildOutput: document.getElementById('panelBuildOutput'),
+      panelSerialMonitor: document.getElementById('panelSerialMonitor'),
+      serialLiveBadge: document.getElementById('serialLiveBadge'),
+      btnClearConsole: document.getElementById('btnClearConsole'),
+      serialSendForm: document.getElementById('serialSendForm'),
+      serialInput: document.getElementById('serialInput'),
+      chkAutoScroll: document.getElementById('chkAutoScroll'),
+      chkTimestamp: document.getElementById('chkTimestamp'),
+      lineEndingSelect: document.getElementById('lineEndingSelect'),
+      settingsModal: document.getElementById('settingsModal'),
+      btnOpenSettings: document.getElementById('btnOpenSettings'),
+      btnCloseSettings: document.getElementById('btnCloseSettings'),
+      btnSaveSettings: document.getElementById('btnSaveSettings'),
+      compilerApiInput: document.getElementById('compilerApiInput'),
+      espOffsetInput: document.getElementById('espOffsetInput'),
+      btnCopyCode: document.getElementById('btnCopyCode'),
+      cursorPos: document.getElementById('cursorPos'),
+    };
+
+    if (!('serial' in navigator)) {
+      document.getElementById('webSerialWarning').classList.remove('hidden');
+    }
+
+    // Inisialisasi CodeMirror
+    const editor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+      mode: 'text/x-c++src',
+      theme: 'dracula',
+      lineNumbers: true,
+      autoCloseBrackets: true,
+      matchBrackets: true,
+      indentUnit: 2,
+      tabSize: 2,
+    });
+    editor.setValue(SKETCH_TEMPLATES.esp32_blink);
+
+    editor.on('cursorActivity', () => {
+      const pos = editor.getCursor();
+      dom.cursorPos.textContent = `Ln ${pos.line + 1}, Col ${pos.ch + 1}`;
+    });
+
+    // =========================================================================
+    // 3. HELPER UI (LOG, TOAST, PROGRESS, TAB)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 border-cyan-500/50 text-cyan-200',
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+        warning: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
+      };
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      document.getElementById('toastContainer').appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function appendBuildLog(text, level = 'info') {
+      const colorMap = {
+        info: 'text-slate-300',
+        cmd: 'text-cyan-400',
+        success: 'text-emerald-400 font-semibold',
+        warn: 'text-amber-300',
+        error: 'text-rose-400 font-semibold',
+      };
+      const line = document.createElement('div');
+      line.className = colorMap[level] || 'text-slate-300';
+      const time = new Date().toLocaleTimeString([], { hour12: false });
+      line.textContent = `[${time}] ${text}`;
+      dom.buildLogContainer.appendChild(line);
+      dom.buildLogContainer.scrollTop = dom.buildLogContainer.scrollHeight;
+    }
+
+    function setProgress(visible, label = '', percent = 0) {
+      if (!visible) {
+        dom.progressContainer.classList.add('hidden');
+        return;
+      }
+      dom.progressContainer.classList.remove('hidden');
+      dom.progressLabel.textContent = label;
+      dom.progressPercent.textContent = `${Math.round(percent)}%`;
+      dom.progressBar.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+    }
+
+    function switchConsoleTab(tab) {
+      if (tab === 'build') {
+        dom.tabBuildOutput.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white shadow transition';
+        dom.tabSerialMonitor.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5';
+        dom.panelBuildOutput.classList.remove('hidden');
+        dom.panelSerialMonitor.classList.add('hidden');
+      } else {
+        dom.tabSerialMonitor.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white shadow transition flex items-center gap-1.5';
+        dom.tabBuildOutput.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        dom.panelSerialMonitor.classList.remove('hidden');
+        dom.panelBuildOutput.classList.add('hidden');
+      }
+    }
+
+    function updateBoardMetadata() {
+      const opt = dom.boardSelect.selectedOptions[0];
+      const board = opt.value;
+      const arch = opt.dataset.arch;
+      dom.activeTargetLabel.textContent = board;
+      dom.activeProtocolLabel.textContent = arch === 'esp32'
+        ? `esptool-js (0x${state.espFlashOffset.toString(16)})`
+        : 'STK500v1 (Optiboot)';
+    }
+
+    function enableBinaryExport(fileName) {
+      state.compiledFileName = fileName;
+      dom.compiledBadge.classList.remove('hidden');
+      dom.btnDownloadBin.disabled = false;
+      dom.btnDownloadBin.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 cursor-pointer transition';
+    }
+
+    // =========================================================================
+    // 4. CLOUD COMPILER ENGINE (WOKWI HEXI PUBLIC COMPILER API)
+    // =========================================================================
+    async function compileSketch() {
+      switchConsoleTab('build');
+      const code = editor.getValue();
+      const opt = dom.boardSelect.selectedOptions[0];
+      const board = opt.value;
+      const arch = opt.dataset.arch;
+      const ext = opt.dataset.ext;
+
+      if (!code.trim()) {
+        appendBuildLog('Error: Kode editor masih kosong.', 'error');
+        showToast('Kode tidak boleh kosong', 'error');
+        return null;
+      }
+
+      setProgress(true, `Mengirim kode ke Cloud Compiler (${board})...`, 20);
+      appendBuildLog(`Memulai kompilasi untuk ${opt.textContent} via ${state.compilerApiUrl}...`, 'cmd');
+
+      try {
+        const response = await fetch(state.compilerApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sketch: code,
+            board: board,
+            options: {}
+          })
+        });
+
+        setProgress(true, 'Menerima hasil biner dari compiler...', 75);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} dari server compiler`);
+        }
+
+        const result = await response.json();
+
+        if (result.stdout) {
+          result.stdout.split('\n').filter(Boolean).forEach(line => appendBuildLog(line, 'info'));
+        }
+
+        // Cek jika terdapat error kompilasi C++
+        if (result.stderr && !result.hex && !result.bin) {
+          throw new Error(result.stderr);
+        }
+        if (result.stderr) {
+          appendBuildLog(result.stderr, 'warn');
+        }
+
+        if (arch === 'esp32') {
+          if (!result.bin) {
+            throw new Error('Compiler tidak mengembalikan binary ESP32 (.bin).');
+          }
+          // Decode Base64 .bin menjadi Uint8Array asli
+          const rawStr = atob(result.bin);
+          const binBytes = new Uint8Array(rawStr.length);
+          for (let i = 0; i < rawStr.length; i++) {
+            binBytes[i] = rawStr.charCodeAt(i);
+          }
+          state.compiledBinary = binBytes;
+          state.compiledHexText = null;
+          enableBinaryExport(`firmware_${board}${ext}`);
+
+          setProgress(true, 'Kompilasi ESP32 berhasil!', 100);
+          setTimeout(() => setProgress(false), 800);
+          appendBuildLog(`Kompilasi sukses! Ukuran firmware ESP32: ${binBytes.length} bytes.`, 'success');
+          showToast(`Compile sukses (${binBytes.length} bytes)`, 'success');
+          return { arch: 'esp32', binBytes };
+        } else {
+          if (!result.hex) {
+            throw new Error('Compiler tidak mengembalikan file Intel HEX (.hex) untuk Arduino.');
+          }
+          const encoder = new TextEncoder();
+          state.compiledHexText = result.hex;
+          state.compiledBinary = encoder.encode(result.hex);
+          enableBinaryExport(`firmware_${board}${ext}`);
+
+          setProgress(true, 'Kompilasi Arduino berhasil!', 100);
+          setTimeout(() => setProgress(false), 800);
+          appendBuildLog(`Kompilasi sukses! Ukuran file HEX: ${state.compiledBinary.length} bytes.`, 'success');
+          showToast('Compile Arduino sukses!', 'success');
+          return { arch: 'avr', hexText: result.hex };
+        }
+      } catch (err) {
+        setProgress(false);
+        appendBuildLog(`Compilation Error:\n${err.message}`, 'error');
+        showToast('Kompilasi gagal! Cek log.', 'error');
+        return null;
+      }
+    }
+
+    // =========================================================================
+    // 5. ESP32 REAL HARDWARE FLASHER (MENGGUNAKAN ESPTOOL-JS RESMI)
+    // =========================================================================
+    function uint8ArrayToBinaryString(u8) {
+      let str = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < u8.length; i += chunk) {
+        str += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+      }
+      return str;
+    }
+
+    async function flashEsp32WithEsptool(binBytes) {
+      if (!('serial' in navigator)) {
+        throw new Error('Web Serial API tidak didukung di browser ini.');
+      }
+
+      // Pastikan Serial Monitor ditutup agar port tidak terkunci saat esptool berjalan
+      if (state.isSerialOpen) {
+        await closeSerialMonitor();
+      }
+
+      appendBuildLog('Memilih port USB untuk ESP32...', 'cmd');
+      const device = await navigator.serial.requestPort();
+      const transport = new Transport(device, true);
+
+      const espLoaderTerminal = {
+        clean() {},
+        writeLine(data) {
+          if (data && data.trim()) appendBuildLog(data.trim(), 'info');
+        },
+        write(data) {
+          // Hindari spam titik-titik connecting berlebih di baris baru
+        }
+      };
+
+      const flashBaud = parseInt(dom.baudSelect.value, 10) || 115200;
+
+      try {
+        setProgress(true, 'Menghubungkan ke ROM Bootloader ESP32 (tahan BOOT jika perlu)...', 15);
+        appendBuildLog(`Menghubungkan via esptool-js pada ${flashBaud} baud...`, 'info');
+
+        const esploader = new ESPLoader({
+          transport,
+          baudrate: flashBaud,
+          terminal: espLoaderTerminal
+        });
+
+        const chipName = await esploader.main();
+        dom.chipInfoBadge.textContent = chipName;
+        appendBuildLog(`Chip terdeteksi: ${chipName}`, 'success');
+
+        const binaryString = uint8ArrayToBinaryString(binBytes);
+        const fileArray = [
+          {
+            data: binaryString,
+            address: state.espFlashOffset
+          }
+        ];
+
+        setProgress(true, `Menulis firmware ke alamat 0x${state.espFlashOffset.toString(16)}...`, 30);
+
+        await esploader.writeFlash({
+          fileArray,
+          flashSize: 'keep',
+          flashMode: 'keep',
+          flashFreq: 'keep',
+          eraseAll: false,
+          compress: true,
+          reportProgress: (fileIndex, written, total) => {
+            const pct = 30 + (written / total) * 65;
+            setProgress(true, `Flashing ESP32: ${Math.round((written / total) * 100)}% (${written}/${total} bytes)`, pct);
+          }
+        });
+
+        setProgress(true, 'Melakukan Hard Reset pada ESP32...', 98);
+        await esploader.hardReset();
+        await transport.disconnect();
+
+        setProgress(true, 'Selesai!', 100);
+        setTimeout(() => setProgress(false), 1000);
+        appendBuildLog(`BERHASIL! Firmware baru (${binBytes.length} bytes) telah ditulis ke flash ESP32 dan board telah di-reset.`, 'success');
+        showToast('Upload ke ESP32 berhasil!', 'success');
+      } catch (err) {
+        try { await transport.disconnect(); } catch (_) {}
+        throw err;
+      }
+    }
+
+    // =========================================================================
+    // 6. ARDUINO AVR FLASHER (INTEL HEX PARSER + PROTOKOL STK500v1)
+    // =========================================================================
+    function parseIntelHex(hexString) {
+      const lines = hexString.split(/\r?\n/);
+      const memory = new Map();
+      let maxAddr = 0;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith(':')) continue;
+        const byteCount = parseInt(trimmed.substr(1, 2), 16);
+        const addr = parseInt(trimmed.substr(3, 4), 16);
+        const recordType = parseInt(trimmed.substr(7, 2), 16);
+
+        if (recordType === 0x00) {
+          for (let i = 0; i < byteCount; i++) {
+            const b = parseInt(trimmed.substr(9 + i * 2, 2), 16);
+            memory.set(addr + i, b);
+            if (addr + i + 1 > maxAddr) maxAddr = addr + i + 1;
+          }
+        } else if (recordType === 0x01) {
+          break;
+        }
+      }
+
+      const data = new Uint8Array(maxAddr);
+      data.fill(0xFF);
+      for (const [addr, val] of memory.entries()) {
+        data[addr] = val;
+      }
+      return data;
+    }
+
+    async function flashAvrWithStk500(hexString) {
+      if (!('serial' in navigator)) {
+        throw new Error('Web Serial API tidak didukung di browser ini.');
+      }
+
+      if (state.isSerialOpen) {
+        await closeSerialMonitor();
+      }
+
+      const programData = parseIntelHex(hexString);
+      if (programData.length === 0) {
+        throw new Error('File HEX kosong atau tidak valid.');
+      }
+
+      appendBuildLog('Memilih port USB untuk Arduino AVR...', 'cmd');
+      const port = await navigator.serial.requestPort();
+      const boardVal = dom.boardSelect.value;
+      const baudRate = boardVal === 'nano' ? 57600 : 115200;
+
+      await port.open({ baudRate });
+      const writer = port.writable.getWriter();
+      const reader = port.readable.getReader();
+
+      const readBytes = async (expectedCount, timeoutMs = 1000) => {
+        const collected = [];
+        const deadline = Date.now() + timeoutMs;
+        while (collected.length < expectedCount && Date.now() < deadline) {
+          const { value, done } = await Promise.race([
+            reader.read(),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout menunggu respon bootloader Arduino')), timeoutMs))
+          ]);
+          if (done) break;
+          if (value) collected.push(...value);
+        }
+        return new Uint8Array(collected);
+      };
+
+      try {
+        setProgress(true, 'Mereset Arduino ke Optiboot bootloader...', 15);
+        // Pulse DTR LOW -> HIGH untuk mereset ATmega328P
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+        await new Promise(r => setTimeout(r, 100));
+        await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+        await new Promise(r => setTimeout(r, 250));
+
+        // Sinkronisasi STK_GET_SYNC (0x30 0x20) -> Harus membalas 0x14 0x10
+        let synced = false;
+        for (let attempt = 1; attempt <= 5; attempt++) {
+          await writer.write(new Uint8Array([0x30, 0x20]));
+          try {
+            const resp = await readBytes(2, 300);
+            if (resp[0] === 0x14 && resp[1] === 0x10) {
+              synced = true;
+              break;
+            }
+          } catch (_) {}
+        }
+
+        if (!synced) {
+          throw new Error('Gagal sinkronisasi dengan bootloader Arduino (STK500). Pastikan board dan baud rate sesuai.');
+        }
+
+        appendBuildLog('Sinkronisasi STK500v1 berhasil! Menulis halaman flash...', 'info');
+        dom.chipInfoBadge.textContent = `Arduino AVR (${boardVal.toUpperCase()})`;
+
+        // Enter programming mode (0x50 0x20)
+        await writer.write(new Uint8Array([0x50, 0x20]));
+        await readBytes(2, 500);
+
+        const pageSize = 128; // 128 bytes per page untuk ATmega328P
+        const totalPages = Math.ceil(programData.length / pageSize);
+
+        for (let page = 0; page < totalPages; page++) {
+          const byteAddr = page * pageSize;
+          const wordAddr = byteAddr >> 1;
+          const addrLow = wordAddr & 0xFF;
+          const addrHigh = (wordAddr >> 8) & 0xFF;
+
+          // STK_LOAD_ADDRESS (0x55 low high 0x20)
+          await writer.write(new Uint8Array([0x55, addrLow, addrHigh, 0x20]));
+          await readBytes(2, 500);
+
+          const chunk = programData.slice(byteAddr, byteAddr + pageSize);
+          const padded = new Uint8Array(pageSize);
+          padded.fill(0xFF);
+          padded.set(chunk);
+
+          // STK_PROG_PAGE (0x64 0x00 0x80 'F' [128 bytes] 0x20)
+          const packet = new Uint8Array(4 + pageSize + 1);
+          packet[0] = 0x64;
+          packet[1] = (pageSize >> 8) & 0xFF;
+          packet[2] = pageSize & 0xFF;
+          packet[3] = 0x46; // 'F' = Flash
+          packet.set(padded, 4);
+          packet[4 + pageSize] = 0x20;
+
+          await writer.write(packet);
+          const ack = await readBytes(2, 800);
+          if (ack[0] !== 0x14 || ack[1] !== 0x10) {
+            throw new Error(`Gagal menulis page ${page}`);
+          }
+
+          const pct = 25 + ((page + 1) / totalPages) * 70;
+          setProgress(true, `Flashing Arduino: ${Math.round(((page + 1) / totalPages) * 100)}%`, pct);
+        }
+
+        // Leave programming mode (0x51 0x20)
+        await writer.write(new Uint8Array([0x51, 0x20]));
+        await readBytes(2, 500);
+
+        setProgress(true, 'Selesai!', 100);
+        setTimeout(() => setProgress(false), 1000);
+        appendBuildLog(`BERHASIL! ${programData.length} bytes firmware telah dibakar ke Arduino.`, 'success');
+        showToast('Upload ke Arduino berhasil!', 'success');
+      } finally {
+        writer.releaseLock();
+        reader.releaseLock();
+        await port.close();
+      }
+    }
+
+    // =========================================================================
+    // 7. WORKFLOW UTAMA: COMPILE & UPLOAD
+    // =========================================================================
+    async function handleCompileAndUpload() {
+      if (state.isBusy) return;
+      state.isBusy = true;
+      switchConsoleTab('build');
+
+      try {
+        const opt = dom.boardSelect.selectedOptions[0];
+        const arch = opt.dataset.arch;
+
+        // Jika pengguna baru saja mengunggah file .bin / .hex lokal, langsung flash file tersebut
+        if (state.compiledBinary && state.isManualFile) {
+          if (arch === 'esp32') {
+            await flashEsp32WithEsptool(state.compiledBinary);
+          } else {
+            await flashAvrWithStk500(state.compiledHexText);
+          }
+          return;
+        }
+
+        // Langkah 1: Compile C++ di Cloud
+        const buildResult = await compileSketch();
+        if (!buildResult) return;
+
+        // Langkah 2: Flash ke Hardware via Web Serial
+        if (buildResult.arch === 'esp32') {
+          await flashEsp32WithEsptool(buildResult.binBytes);
+        } else {
+          await flashAvrWithStk500(buildResult.hexText);
+        }
+      } catch (err) {
+        setProgress(false);
+        if (err.name !== 'NotFoundError') {
+          appendBuildLog(`Flashing Error: ${err.message}`, 'error');
+          showToast('Upload gagal: ' + err.message, 'error');
+        } else {
+          appendBuildLog('Pemilihan port USB dibatalkan oleh pengguna.', 'warn');
+        }
+      } finally {
+        state.isBusy = false;
+      }
+    }
+
+    // =========================================================================
+    // 8. SERIAL MONITOR (BACA & KIRIM DATA REAL-TIME)
+    // =========================================================================
+    async function toggleSerialMonitor() {
+      if (state.isSerialOpen) {
+        await closeSerialMonitor();
+        return;
+      }
+
+      if (!('serial' in navigator)) {
+        showToast('Web Serial API tidak didukung browser ini', 'error');
+        return;
+      }
+
+      try {
+        const port = await navigator.serial.requestPort();
+        const baudRate = parseInt(dom.baudSelect.value, 10) || 115200;
+        await port.open({ baudRate });
+
+        state.serialPort = port;
+        state.isSerialOpen = true;
+        state.isReading = true;
+
+        dom.serialStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        dom.serialBtnLabel.textContent = 'Tutup Serial';
+        dom.serialLiveBadge.classList.remove('hidden');
+
+        switchConsoleTab('serial');
+        dom.serialOutputContainer.innerHTML = '';
+        appendSerialText(`[Terhubung ke Serial Monitor @ ${baudRate} baud]\n`);
+
+        readSerialLoop();
+      } catch (err) {
+        if (err.name !== 'NotFoundError') {
+          showToast('Gagal membuka Serial Monitor: ' + err.message, 'error');
+        }
+      }
+    }
+
+    async function closeSerialMonitor() {
+      state.isReading = false;
+      try {
+        if (state.serialReader) {
+          await state.serialReader.cancel();
+          state.serialReader.releaseLock();
+          state.serialReader = null;
+        }
+        if (state.serialPort) {
+          await state.serialPort.close();
+          state.serialPort = null;
+        }
+      } catch (_) {}
+
+      state.isSerialOpen = false;
+      dom.serialStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      dom.serialBtnLabel.textContent = 'Serial Monitor';
+      dom.serialLiveBadge.classList.add('hidden');
+    }
+
+    async function readSerialLoop() {
+      const decoder = new TextDecoder();
+      while (state.serialPort && state.serialPort.readable && state.isReading) {
+        try {
+          state.serialReader = state.serialPort.readable.getReader();
+          while (true) {
+            const { value, done } = await state.serialReader.read();
+            if (done) break;
+            if (value) {
+              appendSerialText(decoder.decode(value, { stream: true }));
+            }
+          }
+        } catch (err) {
+          if (state.isReading) {
+            appendSerialText(`\n[Serial Terputus: ${err.message}]\n`);
+          }
+          break;
+        } finally {
+          if (state.serialReader) {
+            state.serialReader.releaseLock();
+            state.serialReader = null;
+          }
+        }
+      }
+    }
+
+    function appendSerialText(text) {
+      let out = text;
+      if (dom.chkTimestamp.checked && text.includes('\n')) {
+        const ts = new Date().toLocaleTimeString([], { hour12: false });
+        out = text.replace(/\n(?!$)/g, `\n[${ts}] `);
+      }
+      dom.serialOutputContainer.appendChild(document.createTextNode(out));
+      if (dom.chkAutoScroll.checked) {
+        dom.serialOutputContainer.scrollTop = dom.serialOutputContainer.scrollHeight;
+      }
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS
+    // =========================================================================
+    dom.boardSelect.addEventListener('change', () => {
+      updateBoardMetadata();
+      state.compiledBinary = null;
+      state.compiledHexText = null;
+      state.isManualFile = false;
+      dom.compiledBadge.classList.add('hidden');
+      dom.btnDownloadBin.disabled = true;
+      dom.btnDownloadBin.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/60 text-slate-500 border border-slate-800 cursor-not-allowed transition';
+    });
+
+    editor.on('change', () => {
+      if (state.isManualFile) {
+        state.isManualFile = false;
+        state.compiledBinary = null;
+        dom.compiledBadge.classList.add('hidden');
+      }
+    });
+
+    dom.templateSelect.addEventListener('change', (e) => {
+      const tpl = SKETCH_TEMPLATES[e.target.value];
+      if (tpl) {
+        editor.setValue(tpl);
+        state.compiledBinary = null;
+        state.isManualFile = false;
+        dom.compiledBadge.classList.add('hidden');
+        showToast('Template kode dimuat', 'info');
+      }
+    });
+
+    dom.btnCompile.addEventListener('click', async () => {
+      if (state.isBusy) return;
+      state.isBusy = true;
+      state.isManualFile = false;
+      await compileSketch();
+      state.isBusy = false;
+    });
+
+    dom.btnUpload.addEventListener('click', handleCompileAndUpload);
+    dom.btnConnectSerial.addEventListener('click', toggleSerialMonitor);
+
+    // Unggah file .bin / .hex manual dari komputer
+    dom.firmwareFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const buffer = await file.arrayBuffer();
+      state.compiledBinary = new Uint8Array(buffer);
+      state.isManualFile = true;
+
+      if (file.name.toLowerCase().endsWith('.hex')) {
+        state.compiledHexText = new TextDecoder().decode(state.compiledBinary);
+      } else {
+        state.compiledHexText = null;
+      }
+
+      enableBinaryExport(file.name);
+      switchConsoleTab('build');
+      appendBuildLog(`File firmware lokal dimuat: "${file.name}" (${state.compiledBinary.length} bytes). Klik "Compile & Upload" untuk membakar ke board.`, 'success');
+      showToast(`File ${file.name} siap di-flash`, 'success');
+      e.target.value = '';
+    });
+
+    // Download Binary hasil compile
+    dom.btnDownloadBin.addEventListener('click', () => {
+      if (!state.compiledBinary) return;
+      const blob = new Blob([state.compiledBinary], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = state.compiledFileName;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Download .ino
+    dom.btnDownloadIno.addEventListener('click', () => {
+      const blob = new Blob([editor.getValue()], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sketch.ino';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Copy kode
+    dom.btnCopyCode.addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = editor.getValue();
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Kode disalin ke clipboard', 'success');
+    });
+
+    // Tab switching & clear
+    dom.tabBuildOutput.addEventListener('click', () => switchConsoleTab('build'));
+    dom.tabSerialMonitor.addEventListener('click', () => switchConsoleTab('serial'));
+
+    dom.btnClearConsole.addEventListener('click', () => {
+      if (!dom.panelBuildOutput.classList.contains('hidden')) {
+        dom.buildLogContainer.innerHTML = '';
+      } else {
+        dom.serialOutputContainer.innerHTML = '';
+      }
+    });
+
+    // Kirim data via Serial Monitor
+    dom.serialSendForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const val = dom.serialInput.value;
+      if (!val) return;
+      if (!state.isSerialOpen || !state.serialPort?.writable) {
+        showToast('Buka Serial Monitor terlebih dahulu', 'warning');
+        return;
+      }
+      const ending = dom.lineEndingSelect.value.replace('\\n', '\n').replace('\\r', '\r');
+      const writer = state.serialPort.writable.getWriter();
+      try {
+        await writer.write(new TextEncoder().encode(val + ending));
+        dom.serialInput.value = '';
+      } finally {
+        writer.releaseLock();
+      }
+    });
+
+    // Settings Modal
+    dom.btnOpenSettings.addEventListener('click', () => {
+      dom.compilerApiInput.value = state.compilerApiUrl;
+      dom.espOffsetInput.value = '0x' + state.espFlashOffset.toString(16);
+      dom.settingsModal.classList.remove('hidden');
+    });
+    dom.btnCloseSettings.addEventListener('click', () => dom.settingsModal.classList.add('hidden'));
+    dom.btnSaveSettings.addEventListener('click', () => {
+      state.compilerApiUrl = dom.compilerApiInput.value.trim() || 'https://hexi.wokwi.com/build';
+      const parsed = parseInt(dom.espOffsetInput.value.trim(), 16);
+      if (!isNaN(parsed)) state.espFlashOffset = parsed;
+
+      localStorage.setItem('wf_compiler_api', state.compilerApiUrl);
+      localStorage.setItem('wf_esp_offset', '0x' + state.espFlashOffset.toString(16));
+      updateBoardMetadata();
+      dom.settingsModal.classList.add('hidden');
+      showToast('Pengaturan disimpan', 'success');
+    });
+
+    updateBoardMetadata();
+  </script>
+</body>
+</html>
